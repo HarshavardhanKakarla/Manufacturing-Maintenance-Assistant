@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Manufacturing Maintenance Assistant</title>
+    <title>Workwise AI</title>
     <style>
       :root {
         color-scheme: light;
@@ -65,21 +65,21 @@
   </head>
   <body>
     <header>
-      <h1>Manufacturing Maintenance Assistant</h1>
+      <h1>Workwise AI</h1>
       {% if user and user != "local-developer" %}
         <p class="muted">Signed in as {{ user }}</p>
       {% endif %}
       <p class="muted">
-        Ask questions about indexed equipment documents and inspect the passages
-        that support each answer.
+        Ask questions about indexed organization documents and inspect the
+        passages that support each answer.
       </p>
     </header>
 
     <p class="warning">
-      <strong>Safety notice:</strong> Information support only. Follow site
-      procedures and the equipment manufacturer's instructions. Do not use this
-      assistant instead of a qualified technician or required lockout/tagout
-      procedures.
+      <strong>Demo and data notice:</strong> Synthetic sample documents are
+      fictional. Verify answers against the cited source and your organization's
+      approved policies. Only upload documents you are authorized to share with
+      everyone who can access this shared knowledge base.
     </p>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -95,17 +95,22 @@
       <section class="card">
         <h2>1. Index documents</h2>
         <p>
-          The fictional sample conveyor manual is always included. You may add
-          PDF, TXT, or Markdown documents (maximum combined upload: 16 MB).
+          Index the synthetic Workwise AI sample pack, your own PDF, TXT, or
+          Markdown documents, or both. Each indexing run replaces the shared
+          knowledge base (maximum combined upload: 16 MB).
         </p>
         <form action="{{ url_for('index_documents') }}" method="post" enctype="multipart/form-data">
           <input type="hidden" name="_csrf_token" value="{{ session['_csrf_token'] }}">
-          <label for="documents">Additional manuals or maintenance logs</label>
+          <label>
+            <input name="include_demo_docs" type="checkbox" checked>
+            Include synthetic demo documents
+          </label>
+          <label for="documents">Organization documents to include</label>
           <input id="documents" name="documents" type="file" accept=".pdf,.txt,.md" multiple>
-          <button type="submit">Index documents</button>
+          <button type="submit">Build shared knowledge base</button>
         </form>
         {% if index_ready %}
-          <p class="success">Documents are indexed for this organization.</p>
+          <p class="success">The shared knowledge base is ready.</p>
         {% endif %}
       </section>
     {% else %}
@@ -129,7 +134,7 @@
           name="question"
           type="text"
           maxlength="2000"
-          placeholder="What checks are listed for conveyor motor overheating?"
+          placeholder="How should a new starter request application access?"
           value="{{ question or '' }}"
           required
         >

@@ -36,7 +36,7 @@ load_dotenv(ROOT / ".env")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-SAMPLE_MANUAL = ROOT / "data" / "sample_manual.md"
+DEMO_DOCUMENTS_DIR = ROOT / "data" / "demo"
 CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-4.1-mini")
 EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
 ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md"}
@@ -84,6 +84,13 @@ if APP_ENV == "production":
         raise RuntimeError("TRUSTED_HOSTS must be configured in production.")
     app.config["TRUSTED_HOSTS"] = trusted_hosts
 initialize_store(DATABASE_PATH)
+
+
+def load_demo_sources() -> list[tuple[str, bytes]]:
+    return [
+        (path.name, path.read_bytes())
+        for path in sorted(DEMO_DOCUMENTS_DIR.glob("*.md"))
+    ]
 
 
 def get_authenticated_user() -> str | None:
@@ -195,7 +202,8 @@ def index_documents():
         flash("Set OPENAI_API_KEY in your environment or a local .env file.", "error")
         return redirect(url_for("home"))
 
-    sources = [(SAMPLE_MANUAL.name, SAMPLE_MANUAL.read_bytes())]
+    include_demo_docs = request.form.get("include_demo_docs") == "on"
+    sources = load_demo_sources() if include_demo_docs else []
     for uploaded in request.files.getlist("documents"):
         if not uploaded.filename:
             continue
@@ -207,6 +215,13 @@ def index_documents():
             )
             return redirect(url_for("home"))
         sources.append((filename, uploaded.read()))
+
+    if not sources:
+        flash(
+            "Choose the sample pack or upload at least one document to index.",
+            "error",
+        )
+        return redirect(url_for("home"))
 
     try:
         documents = extract_documents(sources)
@@ -228,7 +243,7 @@ def index_documents():
             "success",
         )
     except (DocumentProcessingError, OpenAIError, OSError, ValueError):
-        logger.exception("Could not index maintenance documents")
+        logger.exception("Could not index documents")
         flash("Could not index documents. Check the application logs.", "error")
 
     return redirect(url_for("home"))

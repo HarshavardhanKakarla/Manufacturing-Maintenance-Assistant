@@ -1,15 +1,21 @@
-# Manufacturing Maintenance Assistant
+# Workwise AI
 
-A RAG model that answers questions from equipment manuals and maintenance notes. It retrieves passages using OpenAI embeddings, generates an answer constrained to those passages, and displays the passages with source references. A fictional conveyor manual is included so the app has sample content immediately.
+Workwise AI is a reusable document question-answering starter for organizations.
+It retrieves relevant passages from an indexed knowledge base, drafts answers
+grounded in those passages, and displays source references so users can verify
+the response.
 
-This is an information-support demo, not a maintenance procedure or a substitute for qualified personnel. Do not use it to operate real equipment.
+The repository includes a clearly labeled synthetic demo pack covering IT
+support, new-starter FAQs, customer support, and how to use Workwise AI. The
+fictional examples let users try questions and citations before replacing or
+augmenting the content with documents their organization has approved.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    U[Technician] -->|Upload manuals and ask a question| W[Flask web app]
-    M[Sample manual] --> X[Extract text from PDF, TXT, or Markdown]
+    U[User] -->|Ask a question| W[Flask web app]
+    M[Synthetic demo documents or organization files] --> X[Extract text from PDF, TXT, or Markdown]
     W --> X
     X --> C[Split text into overlapping chunks]
     C -->|Passages| E[OpenAI embeddings]
@@ -26,17 +32,26 @@ flowchart TD
 ```
 
 The app uses a single retrieval-and-generation workflow; it does not run
-multiple autonomous agents. Retrieved passages are shown with the answer so
-users can inspect its source. Indexed documents are shared with signed-in users
-in the organization.
+multiple autonomous agents. Indexed content is shared with all users of that
+deployment. This is a starter to adapt and deploy for an organization, not a
+multi-tenant service: separate organizations need separate deployments and
+isolated data stores.
 
-## App preview
+## Synthetic demo pack
 
-![Manufacturing Maintenance Assistant web interface](https://raw.githubusercontent.com/HarshavardhanKakarla/Manufacturing-Maintenance-Assistant/60c307305888288b90f2545ed0d7da9bfaa22c2e/docs/screenshots/maintenance-assistant.png)
+The files in `data/demo/` are fictional examples for trying the app:
 
-The preview is loaded from an immutable GitHub commit URL. Its image file will
-be removed from the current branch after publishing, but will remain available
-in Git history for this README.
+- `workwise-ai-guide.md` explains the demo and how to use source citations.
+- `northstar-it-support.md` contains sample IT support targets and account
+  safety guidance.
+- `northstar-new-starter-faq.md` shows onboarding and access-request content.
+- `northstar-customer-support.md` demonstrates customer issue triage.
+
+Every file is labeled as synthetic; none represents real employment terms,
+customer commitments, security procedures, or company policy. Ask questions
+such as “How should a new starter request application access?” and inspect the
+retrieved passages. Do not treat generated answers or the examples as official
+policy.
 
 ## Run locally
 
@@ -58,7 +73,7 @@ in Git history for this README.
    The app loads `.env` from the project directory. It is ignored by Git; never
    commit real credentials. Model names and Flask options can also be configured
    there. The development configuration permits local access; production must
-   use App Service authentication and an allowed email domain.
+   use App Service authentication and configured document administrators.
 
 3. Start the app from the project directory:
 
@@ -66,10 +81,12 @@ in Git history for this README.
    .\run.bat
    ```
 
-4. Open `http://127.0.0.1:5000`, choose **Index documents**, then ask a question.
-   You can optionally add PDF, TXT, or Markdown documents. The app extracts
-   text locally and sends text passages to OpenAI for embeddings and answer
-   generation.
+4. Open `http://127.0.0.1:5000`, choose **Build shared knowledge base**, keep
+   **Include synthetic demo documents** checked, then ask a question. To try
+   your organization's content, upload authorized PDF, TXT, or Markdown
+   documents. Uncheck the sample pack to index only the uploaded files.
+   Document text is extracted locally; text passages are sent to OpenAI for
+   embeddings and answer generation.
 
 The SQLite index persists across application restarts. Scanned PDFs require OCR
 before they can be searched.
@@ -108,7 +125,10 @@ Generate a unique Flask key with `python -c "import secrets; print(secrets.token
 
 The deployment uses a single App Service instance and SQLite on App Service
 persistent storage. All signed-in users share the same index, so only upload
-documents intended for everyone who can sign in. This is not a horizontally
+documents intended for everyone who can sign in. Each indexing operation
+replaces that shared index; include every file that should remain searchable.
+For a real organization deployment, remove the synthetic examples by unchecking
+the demo-pack option when building the index. This is not a horizontally
 scalable database setup. Configure and test
 backups for `/home/data/assistant.sqlite3`; migrate to a managed database and
 object storage before scaling out or handling high availability requirements.

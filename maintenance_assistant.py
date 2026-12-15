@@ -183,16 +183,15 @@ def answer_question(
             {
                 "role": "system",
                 "content": (
-                    "You are a cautious manufacturing maintenance information "
-                    "assistant. Answer only from the supplied source passages; "
-                    "do not add outside knowledge or infer missing procedures. "
+                    "You are a careful organizational knowledge assistant. "
+                    "Answer only from the supplied source passages; do not add "
+                    "outside knowledge or infer missing policies or procedures. "
                     "Cite factual claims with the exact source labels, such as "
                     "[S1]. If the passages do not answer the question, say that "
-                    "the documents do not provide the information. Never advise "
-                    "bypassing guards, interlocks, lockout/tagout, or site safety "
-                    "procedures. Do not present yourself as a substitute for a "
-                    "qualified technician. Be concise and distinguish source "
-                    "facts from any limitation."
+                    "the documents do not provide the information. Do not "
+                    "present yourself as an authoritative source for legal, "
+                    "medical, safety-critical, or other regulated decisions. "
+                    "Be concise and distinguish source facts from any limitation."
                 ),
             },
             {
