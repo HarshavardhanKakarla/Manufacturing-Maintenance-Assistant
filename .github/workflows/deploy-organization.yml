@@ -21,8 +21,9 @@ on:
         default: eastus
         type: string
       allowed_email_domain:
-        description: Organization's Google Workspace email domain, without @
-        required: true
+        description: Optional Google Workspace domain restriction; leave blank for any Google account
+        required: false
+        default: ''
         type: string
 
 permissions:

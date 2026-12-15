@@ -33,8 +33,10 @@ flowchart TD
 
 The app uses a single retrieval-and-generation workflow; it does not run
 multiple autonomous agents. Indexed content is shared with all users of that
-deployment. Create a separate deployment and storage for each organization.
-This starter does not isolate multiple organizations inside one service.
+deployment. With no email-domain restriction, any Google account can sign in.
+Only upload documents intended for every user of that deployment. Create a
+separate deployment and storage for each organization; this starter does not
+isolate multiple organizations inside one service.
 
 ## Synthetic demo pack
 
@@ -72,8 +74,9 @@ policy.
    The app loads `.env` from the project directory. It is ignored by Git; never
    commit real credentials. Model names and Flask options can also be configured
    there. The development configuration permits local access; production must
-   also set `APP_SERVICE_AUTH_ENABLED=true`, the organization's
-   `ALLOWED_EMAIL_DOMAIN`, and configured document administrators.
+   also set `APP_SERVICE_AUTH_ENABLED=true` and configured document
+   administrators. Set `ALLOWED_EMAIL_DOMAIN` to restrict sign-in to one
+   Workspace domain, or leave it blank to allow any Google account.
 
 3. Start the app from the project directory:
 
@@ -109,11 +112,12 @@ with a larger set of real test questions before using the pattern in production.
 ## Azure App Service deployment
 
 `infra/main.bicep` provisions a Linux Azure App Service with HTTPS-only access,
-Google sign-in, a health check, and a Gunicorn startup command. Sign-in is
-restricted to one Google Workspace email domain per deployment. Any signed-in
-user in that organization can ask questions; only explicitly configured
-document admins can replace that deployment's knowledge base. Deploy a separate
-App Service and resource group for each organization.
+Google sign-in, a health check, and a Gunicorn startup command. With a blank
+`ALLOWED_EMAIL_DOMAIN`, any Google account can sign in. Set that parameter to
+restrict sign-in to one Workspace domain. All signed-in users can ask questions;
+only explicitly configured document admins can replace that deployment's
+knowledge base. Deploy a separate App Service and resource group for each
+organization.
 
 Set up a Google OAuth client for the organization's Workspace first and
 register this callback:
@@ -138,7 +142,8 @@ and grant its identity Contributor access only to that organization's resource
 group. Create the resource group before running the workflow. From **Actions →
 Deploy organization instance → Run workflow**, select that GitHub Environment
 and provide its Azure resource group, globally unique App Service name, region,
-and Workspace email domain. Generate a unique Flask key with
+and optionally a Workspace email domain (leave blank for any Google account).
+Generate a unique Flask key with
 `python -c "import secrets; print(secrets.token_urlsafe(64))"`; never commit
 secrets to a parameter file or source.
 
@@ -156,7 +161,6 @@ Before real-world use, also establish operational monitoring, backup/restore
 procedures, retention rules, and a reviewed set of evaluation questions.
 
 Google sign-in is enforced by Azure App Service Authentication; the application
-also checks that the authenticated email matches `ALLOWED_EMAIL_DOMAIN`.
-Production startup intentionally fails closed if authentication, the email
-domain, trusted hosts, an admin allowlist, or the OpenAI and Flask secrets are
-missing.
+checks the email domain only when `ALLOWED_EMAIL_DOMAIN` is set. Production
+startup intentionally fails closed if authentication, trusted hosts, an admin
+allowlist, or the OpenAI and Flask secrets are missing.

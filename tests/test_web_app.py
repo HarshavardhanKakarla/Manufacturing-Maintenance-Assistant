@@ -115,6 +115,26 @@ class FlaskAppTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 401)
 
+    def test_app_service_auth_allows_any_domain_when_no_domain_is_configured(self) -> None:
+        principal = base64.b64encode(
+            json.dumps(
+                {
+                    "user_claims": [
+                        {"typ": "email", "val": "person@outside.example"}
+                    ]
+                }
+            ).encode()
+        ).decode()
+        with (
+            patch("app.APP_SERVICE_AUTH_ENABLED", True),
+            patch("app.ALLOWED_EMAIL_DOMAIN", ""),
+        ):
+            response = self.client.get(
+                "/", headers={"X-MS-CLIENT-PRINCIPAL": principal}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Signed in as person@outside.example", response.data)
+
     def test_app_service_auth_rejects_missing_identity(self) -> None:
         with (
             patch("app.APP_SERVICE_AUTH_ENABLED", True),

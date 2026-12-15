@@ -57,14 +57,10 @@ if APP_ENV == "production":
         raise RuntimeError("FLASK_SECRET_KEY must be configured in production.")
     if not os.getenv("OPENAI_API_KEY"):
         raise RuntimeError("OPENAI_API_KEY must be configured in production.")
-    if (
-        not APP_SERVICE_AUTH_ENABLED
-        or not ALLOWED_EMAIL_DOMAIN
-        or not DOCUMENT_ADMIN_EMAILS
-    ):
+    if not APP_SERVICE_AUTH_ENABLED or not DOCUMENT_ADMIN_EMAILS:
         raise RuntimeError(
             "Production requires App Service authentication and "
-            "ALLOWED_EMAIL_DOMAIN and at least one DOCUMENT_ADMIN_EMAILS address."
+            "at least one DOCUMENT_ADMIN_EMAILS address."
         )
 
 app = Flask(__name__)
@@ -136,7 +132,9 @@ def get_authenticated_user() -> str | None:
     if not email:
         return None
     if APP_SERVICE_AUTH_ENABLED or APP_ENV == "production":
-        if "@" not in email or email.rsplit("@", 1)[1] != ALLOWED_EMAIL_DOMAIN:
+        if ALLOWED_EMAIL_DOMAIN and (
+            "@" not in email or email.rsplit("@", 1)[1] != ALLOWED_EMAIL_DOMAIN
+        ):
             return None
     return email
 

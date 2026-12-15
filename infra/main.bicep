@@ -20,7 +20,7 @@ param openAiApiKey string
 param flaskSecretKey string
 
 @description('Google Workspace email domain allowed to sign in, without the @ prefix.')
-param allowedEmailDomain string
+param allowedEmailDomain string = ''
 
 @description('Comma-separated email addresses allowed to index shared documents.')
 param documentAdminEmails string
