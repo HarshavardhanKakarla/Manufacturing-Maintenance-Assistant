@@ -42,7 +42,6 @@ EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
 ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md"}
 APP_ENV = os.getenv("APP_ENV", "development").lower()
 APP_SERVICE_AUTH_ENABLED = os.getenv("APP_SERVICE_AUTH_ENABLED", "").lower() == "true"
-ALLOWED_EMAIL_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "").lower().lstrip("@")
 DOCUMENT_ADMIN_EMAILS = {
     email.strip().lower()
     for email in os.getenv("DOCUMENT_ADMIN_EMAILS", "").split(",")
@@ -59,12 +58,11 @@ if APP_ENV == "production":
         raise RuntimeError("OPENAI_API_KEY must be configured in production.")
     if (
         not APP_SERVICE_AUTH_ENABLED
-        or not ALLOWED_EMAIL_DOMAIN
         or not DOCUMENT_ADMIN_EMAILS
     ):
         raise RuntimeError(
             "Production requires App Service authentication and "
-            "ALLOWED_EMAIL_DOMAIN and at least one DOCUMENT_ADMIN_EMAILS address."
+            "at least one DOCUMENT_ADMIN_EMAILS address."
         )
 
 app = Flask(__name__)
@@ -126,9 +124,7 @@ def get_authenticated_user() -> str | None:
     if not email:
         principal_name = request.headers.get("X-MS-CLIENT-PRINCIPAL-NAME", "")
         email = principal_name.strip().lower()
-    if not email or "@" not in email:
-        return None
-    if email.rsplit("@", 1)[1] != ALLOWED_EMAIL_DOMAIN:
+    if not email:
         return None
     return email
 

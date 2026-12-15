@@ -19,10 +19,7 @@ param openAiApiKey string
 @description('Long, random Flask session signing key.')
 param flaskSecretKey string
 
-@description('Email domain allowed to sign in, without the @ prefix.')
-param allowedEmailDomain string
-
-@description('Comma-separated organization emails allowed to index documents.')
+@description('Comma-separated email addresses allowed to index shared documents.')
 param documentAdminEmails string
 
 resource plan 'Microsoft.Web/serverfarms@2022-09-01' = {
@@ -63,10 +60,6 @@ resource app 'Microsoft.Web/sites@2022-09-01' = {
         {
           name: 'APP_SERVICE_AUTH_ENABLED'
           value: 'true'
-        }
-        {
-          name: 'ALLOWED_EMAIL_DOMAIN'
-          value: allowedEmailDomain
         }
         {
           name: 'DOCUMENT_ADMIN_EMAILS'

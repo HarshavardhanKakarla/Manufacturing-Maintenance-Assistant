@@ -62,7 +62,7 @@ class FlaskAppTests(unittest.TestCase):
         response = self.client.post("/ask", data={"question": "Question"})
         self.assertEqual(response.status_code, 400)
 
-    def test_app_service_auth_rejects_other_email_domains(self) -> None:
+    def test_app_service_auth_accepts_users_from_any_email_domain(self) -> None:
         principal = base64.b64encode(
             json.dumps(
                 {
@@ -72,34 +72,32 @@ class FlaskAppTests(unittest.TestCase):
                 }
             ).encode()
         ).decode()
-        with (
-            patch("app.APP_SERVICE_AUTH_ENABLED", True),
-            patch("app.ALLOWED_EMAIL_DOMAIN", "company.example"),
-        ):
-            response = self.client.get(
-                "/", headers={"X-MS-CLIENT-PRINCIPAL": principal}
-            )
-        self.assertEqual(response.status_code, 401)
-
-    def test_app_service_auth_accepts_configured_email_domain(self) -> None:
-        principal = base64.b64encode(
-            json.dumps(
-                {
-                    "user_claims": [
-                        {"typ": "email", "val": "person@company.example"}
-                    ]
-                }
-            ).encode()
-        ).decode()
-        with (
-            patch("app.APP_SERVICE_AUTH_ENABLED", True),
-            patch("app.ALLOWED_EMAIL_DOMAIN", "company.example"),
-        ):
+        with patch("app.APP_SERVICE_AUTH_ENABLED", True):
             response = self.client.get(
                 "/", headers={"X-MS-CLIENT-PRINCIPAL": principal}
             )
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Signed in as person@company.example", response.data)
+        self.assertIn(b"Signed in as person@outside.example", response.data)
+
+    def test_app_service_auth_rejects_missing_identity(self) -> None:
+        with patch("app.APP_SERVICE_AUTH_ENABLED", True):
+            response = self.client.get("/")
+        self.assertEqual(response.status_code, 401)
+
+    def test_app_service_auth_accepts_email_from_principal_name(self) -> None:
+        principal = base64.b64encode(
+            json.dumps({"user_claims": []}).encode()
+        ).decode()
+        with patch("app.APP_SERVICE_AUTH_ENABLED", True):
+            response = self.client.get(
+                "/",
+                headers={
+                    "X-MS-CLIENT-PRINCIPAL": principal,
+                    "X-MS-CLIENT-PRINCIPAL-NAME": "person@example.net",
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Signed in as person@example.net", response.data)
 
     def test_only_document_admins_can_replace_the_index(self) -> None:
         principal = base64.b64encode(
@@ -114,8 +112,7 @@ class FlaskAppTests(unittest.TestCase):
         with (
             patch("app.APP_ENV", "production"),
             patch("app.APP_SERVICE_AUTH_ENABLED", True),
-            patch("app.ALLOWED_EMAIL_DOMAIN", "company.example"),
-            patch("app.DOCUMENT_ADMIN_EMAILS", {"admin@company.example"}),
+            patch("app.DOCUMENT_ADMIN_EMAILS", {"admin@example.com"}),
         ):
             response = self.client.post(
                 "/index",

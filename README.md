@@ -92,8 +92,10 @@ with a larger set of real test questions before using the pattern in production.
 ## Azure App Service deployment
 
 `infra/main.bicep` provisions a Linux Azure App Service with HTTPS-only access,
-Google sign-in, an allowed company email domain, a health check, and a Gunicorn
-startup command. Set up a Google OAuth client first and register this callback:
+Google sign-in for any Google account, a health check, and a Gunicorn startup
+command. Any authenticated user can ask questions against the shared knowledge
+base; only explicitly configured document admins can replace it. Set up a
+Google OAuth client first and register this callback:
 
 ```text
 https://<app-name>.azurewebsites.net/.auth/login/google/callback
@@ -105,20 +107,19 @@ deployment pipeline; do not commit them to a parameter file or shell script.
 Generate a unique Flask key with `python -c "import secrets; print(secrets.token_urlsafe(64))"`.
 
 The deployment uses a single App Service instance and SQLite on App Service
-persistent storage. This is a practical baseline for a small, single-organization
-deployment, not a horizontally scalable database setup. Configure and test
+persistent storage. All signed-in users share the same index, so only upload
+documents intended for everyone who can sign in. This is not a horizontally
+scalable database setup. Configure and test
 backups for `/home/data/assistant.sqlite3`; migrate to a managed database and
 object storage before scaling out or handling high availability requirements.
 Before real-world use, also establish operational monitoring, backup/restore
 procedures, retention rules, and a reviewed set of evaluation questions.
 
-Google sign-in is enforced by Azure App Service Authentication. The app checks
-the authenticated email domain again before serving application routes. Set
-`APP_ENV=production`, `APP_SERVICE_AUTH_ENABLED=true`, and
-`ALLOWED_EMAIL_DOMAIN` only when App Service Authentication is enabled and
-configured. `TRUSTED_HOSTS` must contain the App Service hostname (and any
+Google sign-in is enforced by Azure App Service Authentication, without an
+email-domain restriction. Set `APP_ENV=production` and
+`APP_SERVICE_AUTH_ENABLED=true` only when App Service Authentication is enabled
+and configured. `TRUSTED_HOSTS` must contain the App Service hostname (and any
 custom domains). Set `DOCUMENT_ADMIN_EMAILS` to a comma-separated allowlist of
-organization email addresses; only those users can replace the shared document
-index. Production startup intentionally fails closed if authentication, the
-domain, trusted hosts, an admin allowlist, or the OpenAI and Flask secrets are
-missing.
+individual email addresses; only those users can replace the shared document
+index. Production startup intentionally fails closed if authentication, trusted
+hosts, an admin allowlist, or the OpenAI and Flask secrets are missing.
