@@ -13,7 +13,7 @@ flowchart TD
     W --> X
     X --> C[Split text into overlapping chunks]
     C -->|Passages| E[OpenAI embeddings]
-    E --> V[(In-memory passage vectors)]
+    E --> V[(SQLite passage and vector store)]
 
     U -->|Question| W
     W --> QE[Embed question]
@@ -27,7 +27,8 @@ flowchart TD
 
 The app uses a single retrieval-and-generation workflow; it does not run
 multiple autonomous agents. Retrieved passages are shown with the answer so
-users can inspect its source.
+users can inspect its source. Indexed documents are shared with signed-in users
+in the organization.
 
 ## App preview
 
@@ -56,7 +57,8 @@ in Git history for this README.
    Edit `.env` and replace `your_openai_api_key_here` with your OpenAI API key.
    The app loads `.env` from the project directory. It is ignored by Git; never
    commit real credentials. Model names and Flask options can also be configured
-   there.
+   there. The development configuration permits local access; production must
+   use App Service authentication and an allowed email domain.
 
 3. Start the app from the project directory:
 
@@ -69,8 +71,8 @@ in Git history for this README.
    text locally and sends text passages to OpenAI for embeddings and answer
    generation.
 
-The demo keeps each session's index in server memory, so restarting the app
-clears it. Scanned PDFs require OCR before they can be searched.
+The SQLite index persists across application restarts. Scanned PDFs require OCR
+before they can be searched.
 
 Optional environment settings:
 
@@ -86,3 +88,37 @@ python -m unittest discover -s tests
 The tests cover document extraction, chunking, cosine similarity, and retrieval
 filtering. Model quality and citation faithfulness should also be evaluated
 with a larger set of real test questions before using the pattern in production.
+
+## Azure App Service deployment
+
+`infra/main.bicep` provisions a Linux Azure App Service with HTTPS-only access,
+Google sign-in, an allowed company email domain, a health check, and a Gunicorn
+startup command. Set up a Google OAuth client first and register this callback:
+
+```text
+https://<app-name>.azurewebsites.net/.auth/login/google/callback
+```
+
+Deploy to an existing resource group with Azure CLI. Supply `googleClientSecret`,
+`openAiApiKey`, and `flaskSecretKey` through your approved secret manager or
+deployment pipeline; do not commit them to a parameter file or shell script.
+Generate a unique Flask key with `python -c "import secrets; print(secrets.token_urlsafe(64))"`.
+
+The deployment uses a single App Service instance and SQLite on App Service
+persistent storage. This is a practical baseline for a small, single-organization
+deployment, not a horizontally scalable database setup. Configure and test
+backups for `/home/data/assistant.sqlite3`; migrate to a managed database and
+object storage before scaling out or handling high availability requirements.
+Before real-world use, also establish operational monitoring, backup/restore
+procedures, retention rules, and a reviewed set of evaluation questions.
+
+Google sign-in is enforced by Azure App Service Authentication. The app checks
+the authenticated email domain again before serving application routes. Set
+`APP_ENV=production`, `APP_SERVICE_AUTH_ENABLED=true`, and
+`ALLOWED_EMAIL_DOMAIN` only when App Service Authentication is enabled and
+configured. `TRUSTED_HOSTS` must contain the App Service hostname (and any
+custom domains). Set `DOCUMENT_ADMIN_EMAILS` to a comma-separated allowlist of
+organization email addresses; only those users can replace the shared document
+index. Production startup intentionally fails closed if authentication, the
+domain, trusted hosts, an admin allowlist, or the OpenAI and Flask secrets are
+missing.

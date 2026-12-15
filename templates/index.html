@@ -66,6 +66,9 @@
   <body>
     <header>
       <h1>Manufacturing Maintenance Assistant</h1>
+      {% if user and user != "local-developer" %}
+        <p class="muted">Signed in as {{ user }}</p>
+      {% endif %}
       <p class="muted">
         Ask questions about indexed equipment documents and inspect the passages
         that support each answer.
@@ -88,30 +91,44 @@
       <div class="flash error" role="alert">{{ error }}</div>
     {% endif %}
 
-    <section class="card">
-      <h2>1. Index documents</h2>
-      <p>
-        The fictional sample conveyor manual is always included. You may add
-        PDF, TXT, or Markdown documents (maximum combined upload: 16 MB).
-      </p>
-      <form action="{{ url_for('index_documents') }}" method="post" enctype="multipart/form-data">
-        <label for="documents">Additional manuals or maintenance logs</label>
-        <input id="documents" name="documents" type="file" accept=".pdf,.txt,.md" multiple>
-        <button type="submit">Index documents</button>
-      </form>
-      {% if index_ready %}
-        <p class="success">Documents are indexed for this browser session.</p>
-      {% endif %}
-    </section>
+    {% if can_manage_documents %}
+      <section class="card">
+        <h2>1. Index documents</h2>
+        <p>
+          The fictional sample conveyor manual is always included. You may add
+          PDF, TXT, or Markdown documents (maximum combined upload: 16 MB).
+        </p>
+        <form action="{{ url_for('index_documents') }}" method="post" enctype="multipart/form-data">
+          <input type="hidden" name="_csrf_token" value="{{ session['_csrf_token'] }}">
+          <label for="documents">Additional manuals or maintenance logs</label>
+          <input id="documents" name="documents" type="file" accept=".pdf,.txt,.md" multiple>
+          <button type="submit">Index documents</button>
+        </form>
+        {% if index_ready %}
+          <p class="success">Documents are indexed for this organization.</p>
+        {% endif %}
+      </section>
+    {% else %}
+      <section class="card">
+        <h2>Knowledge base</h2>
+        {% if index_ready %}
+          <p class="success">The organization knowledge base is available.</p>
+        {% else %}
+          <p class="muted">An administrator has not indexed any documents yet.</p>
+        {% endif %}
+      </section>
+    {% endif %}
 
     <section class="card">
       <h2>2. Ask a question</h2>
       <form action="{{ url_for('ask') }}" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ session['_csrf_token'] }}">
         <label for="question">Question about the indexed documents</label>
         <input
           id="question"
           name="question"
           type="text"
+          maxlength="2000"
           placeholder="What checks are listed for conveyor motor overheating?"
           value="{{ question or '' }}"
           required

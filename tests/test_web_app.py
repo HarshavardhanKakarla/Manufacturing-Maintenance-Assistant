@@ -1,3 +1,5 @@
+import base64
+import json
 import os
 import unittest
 from io import BytesIO
@@ -10,16 +12,26 @@ class FlaskAppTests(unittest.TestCase):
     def setUp(self) -> None:
         app.config["TESTING"] = True
         self.client = app.test_client()
+        with self.client.session_transaction() as session:
+            session["_csrf_token"] = "test-csrf-token"
+
+    def post_data(self, **data):
+        return {"_csrf_token": "test-csrf-token", **data}
 
     def test_home_page_loads(self) -> None:
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Manufacturing Maintenance Assistant", response.data)
 
+    def test_health_endpoint_is_available(self) -> None:
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, {"status": "ok"})
+
     def test_asking_without_index_redirects_with_message(self) -> None:
         response = self.client.post(
             "/ask",
-            data={"question": "What does the manual say?"},
+            data=self.post_data(question="What does the manual say?"),
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
@@ -27,7 +39,9 @@ class FlaskAppTests(unittest.TestCase):
 
     def test_index_requires_api_key(self) -> None:
         with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
-            response = self.client.post("/index", follow_redirects=True)
+            response = self.client.post(
+                "/index", data=self.post_data(), follow_redirects=True
+            )
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Set OPENAI_API_KEY", response.data)
 
@@ -35,12 +49,80 @@ class FlaskAppTests(unittest.TestCase):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
             response = self.client.post(
                 "/index",
-                data={"documents": (BytesIO(b"example"), "manual.docx")},
+                data=self.post_data(
+                    documents=(BytesIO(b"example"), "manual.docx")
+                ),
                 content_type="multipart/form-data",
                 follow_redirects=True,
             )
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Unsupported file type", response.data)
+
+    def test_post_requires_csrf_token(self) -> None:
+        response = self.client.post("/ask", data={"question": "Question"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_app_service_auth_rejects_other_email_domains(self) -> None:
+        principal = base64.b64encode(
+            json.dumps(
+                {
+                    "user_claims": [
+                        {"typ": "email", "val": "person@outside.example"}
+                    ]
+                }
+            ).encode()
+        ).decode()
+        with (
+            patch("app.APP_SERVICE_AUTH_ENABLED", True),
+            patch("app.ALLOWED_EMAIL_DOMAIN", "company.example"),
+        ):
+            response = self.client.get(
+                "/", headers={"X-MS-CLIENT-PRINCIPAL": principal}
+            )
+        self.assertEqual(response.status_code, 401)
+
+    def test_app_service_auth_accepts_configured_email_domain(self) -> None:
+        principal = base64.b64encode(
+            json.dumps(
+                {
+                    "user_claims": [
+                        {"typ": "email", "val": "person@company.example"}
+                    ]
+                }
+            ).encode()
+        ).decode()
+        with (
+            patch("app.APP_SERVICE_AUTH_ENABLED", True),
+            patch("app.ALLOWED_EMAIL_DOMAIN", "company.example"),
+        ):
+            response = self.client.get(
+                "/", headers={"X-MS-CLIENT-PRINCIPAL": principal}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Signed in as person@company.example", response.data)
+
+    def test_only_document_admins_can_replace_the_index(self) -> None:
+        principal = base64.b64encode(
+            json.dumps(
+                {
+                    "user_claims": [
+                        {"typ": "email", "val": "person@company.example"}
+                    ]
+                }
+            ).encode()
+        ).decode()
+        with (
+            patch("app.APP_ENV", "production"),
+            patch("app.APP_SERVICE_AUTH_ENABLED", True),
+            patch("app.ALLOWED_EMAIL_DOMAIN", "company.example"),
+            patch("app.DOCUMENT_ADMIN_EMAILS", {"admin@company.example"}),
+        ):
+            response = self.client.post(
+                "/index",
+                data=self.post_data(),
+                headers={"X-MS-CLIENT-PRINCIPAL": principal},
+            )
+        self.assertEqual(response.status_code, 403)
 
 
 if __name__ == "__main__":

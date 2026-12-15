@@ -3,4 +3,5 @@
 llm/
 __pycache__/
 *.py[cod]
+instance/
 .streamlit/secrets.toml
