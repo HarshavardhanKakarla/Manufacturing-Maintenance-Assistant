@@ -19,6 +19,9 @@ param openAiApiKey string
 @description('Long, random Flask session signing key.')
 param flaskSecretKey string
 
+@description('Google Workspace email domain allowed to sign in, without the @ prefix.')
+param allowedEmailDomain string
+
 @description('Comma-separated email addresses allowed to index shared documents.')
 param documentAdminEmails string
 
@@ -60,6 +63,10 @@ resource app 'Microsoft.Web/sites@2022-09-01' = {
         {
           name: 'APP_SERVICE_AUTH_ENABLED'
           value: 'true'
+        }
+        {
+          name: 'ALLOWED_EMAIL_DOMAIN'
+          value: allowedEmailDomain
         }
         {
           name: 'DOCUMENT_ADMIN_EMAILS'

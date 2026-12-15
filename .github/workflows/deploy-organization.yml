@@ -1,0 +1,92 @@
+name: Deploy organization instance
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: GitHub environment containing this organization's Azure and app settings
+        required: true
+        type: environment
+      resource_group:
+        description: Existing Azure resource group for this organization
+        required: true
+        type: string
+      app_name:
+        description: Globally unique Azure App Service name for this organization
+        required: true
+        type: string
+      location:
+        description: Azure region for the App Service
+        required: true
+        default: eastus
+        type: string
+      allowed_email_domain:
+        description: Organization's Google Workspace email domain, without @
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target_environment }}
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ inputs.resource_group }}
+      APP_NAME: ${{ inputs.app_name }}
+      AZURE_LOCATION: ${{ inputs.location }}
+      ALLOWED_EMAIL_DOMAIN: ${{ inputs.allowed_email_domain }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      FLASK_SECRET_KEY: ${{ secrets.FLASK_SECRET_KEY }}
+      DOCUMENT_ADMIN_EMAILS: ${{ secrets.DOCUMENT_ADMIN_EMAILS }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Sign in to Azure with workload identity
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Provision organization App Service
+        run: |
+          az deployment group create \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters \
+              appName="$APP_NAME" \
+              location="$AZURE_LOCATION" \
+              googleClientId="$GOOGLE_CLIENT_ID" \
+              googleClientSecret="$GOOGLE_CLIENT_SECRET" \
+              openAiApiKey="$OPENAI_API_KEY" \
+              flaskSecretKey="$FLASK_SECRET_KEY" \
+              allowedEmailDomain="$ALLOWED_EMAIL_DOMAIN" \
+              documentAdminEmails="$DOCUMENT_ADMIN_EMAILS"
+
+      - name: Package application source
+        run: git archive --format=zip --output=workwise-ai.zip HEAD
+
+      - name: Deploy application
+        run: |
+          az webapp deploy \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$APP_NAME" \
+            --src-path workwise-ai.zip \
+            --type zip
+
+      - name: Show deployed URL
+        run: |
+          az webapp show \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$APP_NAME" \
+            --query "defaultHostName" \
+            --output tsv
